@@ -42,6 +42,15 @@ main{flex:1;min-width:0;padding:0 24px 24px}
 .val{text-align:right;font-weight:700}.bar{grid-column:2/4;height:5px;border-radius:5px;background:var(--bd);overflow:hidden}.bar i{display:block;height:100%;border-radius:5px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}.empty{color:var(--mut);padding:26px;text-align:center;font-size:13px}
 canvas{max-height:300px}
+.tp{margin-bottom:18px;padding:18px 20px}.tp h3{font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.tw{overflow:auto;max-height:420px;border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{position:sticky;top:0;background:rgba(40,30,110,.92);color:#fff;padding:9px 10px;text-align:right;white-space:nowrap;cursor:pointer;z-index:2}
+th:first-child,td:first-child{text-align:left}th.nl,td.nl{text-align:left}
+td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
+tbody tr:hover{background:rgba(255,255,255,.12)}tr.tot td{font-weight:800;background:rgba(255,62,141,.16);position:sticky;bottom:0}
+.dl{padding:6px 14px;border-radius:999px;border:1px solid var(--bd);background:var(--gl);color:var(--tx);cursor:pointer;font-size:12px}
+.red{color:#ff5c7a;font-weight:700}
 </style></head><body>
 <aside>
  <div class="logo"><i>M</i><div>MYNTRA<small>OPS</small></div></div>
@@ -58,6 +67,7 @@ canvas{max-height:300px}
   <div class="chips"><div class="chip b" id="sync">AUTO SYNC</div><div class="chip r">EAST REGION · LIVE</div></div></div>
  <div class="glass ticker"><div class="lb">⚡ LIVE ALERTS</div><div style="overflow:hidden;flex:1"><div class="tk" id="tk"></div></div></div>
  <div class="cards" id="cards"></div>
+ <div id="tables"></div>
  <div class="grid2"><div class="glass panel"><h3>Volume Lifecycle</h3><div class="sub">OFD → Delivered · OFP → Picked</div><canvas id="c1"></canvas></div>
   <div class="glass panel"><h3>UNA Breakdown</h3><div class="sub">Actionable · Non-actionable · BRSNS · In-transit · Untraceable</div><canvas id="c2"></canvas></div></div>
  <div class="glass panel" style="margin-bottom:18px"><div class="ctrl"><div class="pills" id="metrics"></div><div class="pills" id="levels"></div></div>
@@ -81,6 +91,24 @@ function cards(){const h=D.hub,o=S(h,'OFD_Total'),d=S(h,'Delivered'),p=S(h,'OFP_
  if(D.has_breach)c.push(['Breach %',pc(S(h,'breach'),pr),`${fm(S(h,'breach'))} / ${fm(pr)}`,'#ffb020']);
  if(D.has_rev)c.push(['RVP Pendency',fm(S(h,'rev_pend')),`>48 Hrs ${fm(S(h,'rev_48'))}`,'#8a4dff'],['RVP CODE RED',fm(S(h,'rev_cr')),'Needs immediate action','#ff3e44']);
  $('cards').innerHTML=c.map(x=>`<div class="glass card" style="--c:${x[3]}"><div class="l">${x[0]}</div><div class="v">${x[1]}</div><div class="s">${x[2]}</div></div>`).join('')}
+const TB={
+ ops:{t:'OFD / OFP Performance',c:[['OFD_Total','OFD'],['Delivered','Delivered'],['fwd','FWD %',1],['OFP_Total','OFP'],['Picked_Up','Picked'],['rvp','RVP %',1]],s:'OFD_Total'},
+ una:{t:'UNA Tracker (Undelivered Not Attempted)',c:[['UNA_Total','UNA Total'],['Actionable_UNA','Actionable'],['NonActionable_UNA','Non-Actionable'],['BRSNS','BRSNS'],['InTransit_toHub','In-Transit'],['Untraceable','Untraceable'],['OSM','OSM'],['SSM','SSM']],s:'UNA_Total'},
+ brc:{t:'Breach Tracker',c:[['promise','Promise'],['breach','Breach'],['breach_pct','Breach %',1]],s:'breach_pct',flag:'has_breach'},
+ rvp:{t:'RVP Pendency (Reverse)',c:[['rev_d0','D0'],['rev_d1','D1'],['rev_d2','D2'],['rev_48','>48 Hrs'],['rev_cr','CODE RED'],['rev_pend','Overall']],s:'rev_pend',flag:'has_rev',red:'rev_cr'}};
+const SORT={};
+function tbl(g,id){const T=TB[g];if(T.flag&&!D[T.flag])return '';const L=LV.find(x=>x[0]===lv)[1];let rows=[...(D[lv]||[])];
+ const sk=SORT[g]||T.s;rows.sort((a,b)=>(b[sk]??-1)-(a[sk]??-1));
+ const sm=k=>rows.reduce((s,r)=>s+(+r[k]||0),0),cs=T.c;
+ const tot={};cs.forEach(c=>{tot[c[0]]=c[2]?null:sm(c[0])});
+ if(g==='ops'){tot.fwd=tot.OFD_Total?+(tot.Delivered/tot.OFD_Total*100).toFixed(1):null;tot.rvp=tot.OFP_Total?+(tot.Picked_Up/tot.OFP_Total*100).toFixed(1):null}
+ if(g==='brc'){tot.breach_pct=tot.promise?+(tot.breach/tot.promise*100).toFixed(2):null}
+ const f=(c,v)=>v==null?'–':(c[2]?v+'%':fm(v));
+ return `<div class="glass tp"><h3><span>${T.t} · by ${L}</span><button class="dl" data-dl="${g}">⬇ Download CSV</button></h3><div class="tw"><table><thead><tr><th class="nl" data-s="${g}|name">${L}</th>${lv==='hub'?'<th class="nl">AM</th>':''}${lv!=='rm'?'<th class="nl">RM</th>':''}${cs.map(c=>`<th data-s="${g}|${c[0]}">${c[1]}${sk===c[0]?' ▼':''}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r.name}</td>${lv==='hub'?`<td class="nl">${r.AM||''}</td>`:''}${lv!=='rm'?`<td class="nl">${r.RM||''}</td>`:''}${cs.map(c=>`<td class="${T.red===c[0]&&r[c[0]]>0?'red':''}">${f(c,r[c[0]])}</td>`).join('')}</tr>`).join('')}<tr class="tot"><td>TOTAL</td>${lv==='hub'?'<td></td>':''}${lv!=='rm'?'<td></td>':''}${cs.map(c=>`<td>${f(c,tot[c[0]])}</td>`).join('')}</tr></tbody></table></div></div>`}
+function tables(){$('tables').innerHTML=grp==='ops'?tbl('una')+tbl('rvp')+tbl('ops'):tbl(grp)}
+function dlcsv(g){const T=TB[g],rows=D[lv]||[];const h=['name','RM','AM',...T.c.map(c=>c[0])];
+ const csv=[h.join(','),...rows.map(r=>h.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`East_${g}_${lv}_${D.biz_date}.csv`;a.click()}
 function charts(){ch.forEach(c=>c.destroy());ch=[];const h=D.hub,tc=getComputedStyle(document.body).color;
  Chart.defaults.color=tc;Chart.defaults.borderColor='rgba(150,150,180,.2)';
  ch.push(new Chart($('c1'),{type:'bar',data:{labels:['OFD','Delivered','OFP','Picked'],datasets:[{data:[S(h,'OFD_Total'),S(h,'Delivered'),S(h,'OFP_Total'),S(h,'Picked_Up')],backgroundColor:['#4a5bdc','#18a999','#e0a21a','#27b35f'],borderRadius:8}]},options:{plugins:{legend:{display:false}}}}));
@@ -94,14 +122,16 @@ function draw(){const t=MT[m];let rows=(D[lv]||[]).filter(r=>r[m]!=null&&(!t.nee
 function pills(){$('metrics').innerHTML=G[grp].filter(k=>grp!=='brc'||D.has_breach).filter(k=>grp!=='rvp'||D.has_rev).map(k=>`<div class="pill ${k===m?'on':''}" data-k="${k}">${MT[k].n}</div>`).join('')||'<div class="empty">Not configured</div>';
  $('levels').innerHTML=LV.map(x=>`<div class="pill ${x[0]===lv?'on':''}" data-l="${x[0]}">${x[1]}</div>`).join('')}
 document.addEventListener('click',e=>{const t=e.target;
+ if(t.dataset.dl){dlcsv(t.dataset.dl);return}
+ if(t.dataset.s){const[g,k]=t.dataset.s.split('|');if(k!=='name'){SORT[g]=k;tables()}return}
  if(t.dataset.g){grp=t.dataset.g;m=G[grp][0];document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n===t))}
- else if(t.dataset.k)m=t.dataset.k;else if(t.dataset.l)lv=t.dataset.l;else return;pills();draw()});
+ else if(t.dataset.k)m=t.dataset.k;else if(t.dataset.l)lv=t.dataset.l;else return;pills();draw();tables()});
 $('th').onclick=()=>{document.body.classList.toggle('light');$('th').textContent=document.body.classList.contains('light')?'🌙 Dark Mode':'☀ Light Mode';if(D)charts()};
 function ago(){if(!D)return;const s=Math.max(0,(Date.now()-new Date(D.generated.replace(' ','T')))/1000),mn=Math.floor(s/60);$('ago').textContent=`${mn}m ${Math.floor(s%60)}s ago`;$('sync').textContent='AUTO SYNC: '+D.generated+' ('+mn+'m ago)'}
 async function load(){try{D=await (await fetch('data.json?t='+Date.now(),{cache:'no-store'})).json()}catch(e){$('lu').textContent='Data unavailable';return}
  $('lu').textContent=D.biz_date+' · till '+String(D.run_hour).padStart(2,'0')+':00';
  const tp=D.hub.filter(r=>r.OFD_Total>0&&r.fwd!=null).sort((a,b)=>b.fwd-a.fwd).slice(0,5);
  $('tk').innerHTML='<b>TOP 5 DEL%:</b> '+tp.map((r,i)=>`${i+1}. ${r.name} (${r.fwd}%)`).join(' &nbsp;·&nbsp; ')+(D.has_rev?` &nbsp;&nbsp;|&nbsp;&nbsp; <b style="color:#ff5c7a">CODE RED:</b> ${fm(S(D.hub,'rev_cr'))}`:'');
- cards();charts();pills();draw();ago()}
+ cards();tables();charts();pills();draw();ago()}
 load();setInterval(load,300000);setInterval(ago,1000);
 </script></body></html>
