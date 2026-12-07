@@ -56,20 +56,18 @@ tbody tr:hover{background:rgba(255,255,255,.12)}tr.tot td{font-weight:800;backgr
  <div class="logo"><i>M</i><div>MYNTRA<small>OPS</small></div></div>
  <div class="vt">VIEWS</div>
  <div class="nav on" data-g="ops">D0 · Operations<b></b></div>
- <div class="nav" data-g="una">D0 · UNA<b></b></div>
- <div class="nav" data-g="brc">D0 · Breach<b></b></div>
  <div class="nav" data-g="rvp">D0 · RVP Pendency<b></b></div>
  <div class="nav soon" title="Coming soon">D-1 · Experience</div>
  <div class="side-foot"><div class="glass theme" id="th">☀ Light Mode</div><b>Last updated</b><span id="lu">–</span><br><span id="ago"></span><br>Live · auto-syncs every 5m</div>
 </aside>
 <main>
- <div class="top"><div><h1>East · D0 Live</h1><p>Real-time RSPS, UNA, Breach &amp; RVP pendency</p></div>
+ <div class="top"><div><h1>East · D0 Live</h1><p>Real-time RSPS &amp; RVP pendency</p></div>
   <div class="chips"><div class="chip b" id="sync">AUTO SYNC</div><div class="chip r">EAST REGION · LIVE</div></div></div>
  <div class="glass ticker"><div class="lb">⚡ LIVE ALERTS</div><div style="overflow:hidden;flex:1"><div class="tk" id="tk"></div></div></div>
  <div class="cards" id="cards"></div>
  <div id="tables"></div>
  <div class="grid2"><div class="glass panel"><h3>Volume Lifecycle</h3><div class="sub">OFD → Delivered · OFP → Picked</div><canvas id="c1"></canvas></div>
-  <div class="glass panel"><h3>UNA Breakdown</h3><div class="sub">Actionable · Non-actionable · BRSNS · In-transit · Untraceable</div><canvas id="c2"></canvas></div></div>
+  <div class="glass panel"><h3>RVP Pendency Ageing</h3><div class="sub">D0 · D1 · D2 · &gt;48 Hrs · CODE RED</div><canvas id="c2"></canvas></div></div>
  <div class="glass panel" style="margin-bottom:18px"><div class="ctrl"><div class="pills" id="metrics"></div><div class="pills" id="levels"></div></div>
   <div class="grid2" style="margin:0"><div><h3><span class="dot" style="background:#2ee59d"></span><span id="tt"></span></h3><div id="top"></div></div>
   <div><h3><span class="dot" style="background:#ff5c7a"></span><span id="bt"></span></h3><div id="bot"></div></div></div></div>
@@ -86,9 +84,7 @@ function fm(n){return (+n||0).toLocaleString('en-IN')}
 function S(a,k){return a.reduce((s,r)=>s+(+r[k]||0),0)}
 function pc(a,b){return b?(a/b*100).toFixed(2)+'%':'–'}
 function cards(){const h=D.hub,o=S(h,'OFD_Total'),d=S(h,'Delivered'),p=S(h,'OFP_Total'),k=S(h,'Picked_Up'),pr=S(h,'promise');
- const c=[['OFD & Delivered',pc(d,o),`${fm(d)} / ${fm(o)}`,'#ffb020'],['OFP & Picked',pc(k,p),`${fm(k)} / ${fm(p)}`,'#ff3e8d'],
- ['UNA Total',fm(S(h,'UNA_Total')),'Undelivered not attempted','#5ec8ff'],['Actionable UNA',fm(S(h,'Actionable_UNA')),`Non-actionable ${fm(S(h,'NonActionable_UNA'))}`,'#ff5c7a']];
- if(D.has_breach)c.push(['Breach %',pc(S(h,'breach'),pr),`${fm(S(h,'breach'))} / ${fm(pr)}`,'#ffb020']);
+ const c=[['OFD & Delivered',pc(d,o),`${fm(d)} / ${fm(o)}`,'#ffb020'],['OFP & Picked',pc(k,p),`${fm(k)} / ${fm(p)}`,'#ff3e8d']];
  if(D.has_rev)c.push(['RVP Pendency',fm(S(h,'rev_pend')),`>48 Hrs ${fm(S(h,'rev_48'))}`,'#8a4dff'],['RVP CODE RED',fm(S(h,'rev_cr')),'Needs immediate action','#ff3e44']);
  $('cards').innerHTML=c.map(x=>`<div class="glass card" style="--c:${x[3]}"><div class="l">${x[0]}</div><div class="v">${x[1]}</div><div class="s">${x[2]}</div></div>`).join('')}
 const TB={
@@ -105,15 +101,15 @@ function tbl(g,id){const T=TB[g];if(T.flag&&!D[T.flag])return '';const L=LV.find
  if(g==='brc'){tot.breach_pct=tot.promise?+(tot.breach/tot.promise*100).toFixed(2):null}
  const f=(c,v)=>v==null?'–':(c[2]?v+'%':fm(v));
  return `<div class="glass tp"><h3><span>${T.t} · by ${L}</span><button class="dl" data-dl="${g}">⬇ Download CSV</button></h3><div class="tw"><table><thead><tr><th class="nl" data-s="${g}|name">${L}</th>${lv==='hub'?'<th class="nl">AM</th>':''}${lv!=='rm'?'<th class="nl">RM</th>':''}${cs.map(c=>`<th data-s="${g}|${c[0]}">${c[1]}${sk===c[0]?' ▼':''}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r.name}</td>${lv==='hub'?`<td class="nl">${r.AM||''}</td>`:''}${lv!=='rm'?`<td class="nl">${r.RM||''}</td>`:''}${cs.map(c=>`<td class="${T.red===c[0]&&r[c[0]]>0?'red':''}">${f(c,r[c[0]])}</td>`).join('')}</tr>`).join('')}<tr class="tot"><td>TOTAL</td>${lv==='hub'?'<td></td>':''}${lv!=='rm'?'<td></td>':''}${cs.map(c=>`<td>${f(c,tot[c[0]])}</td>`).join('')}</tr></tbody></table></div></div>`}
-function tables(){$('tables').innerHTML=grp==='ops'?tbl('una')+tbl('rvp')+tbl('ops'):tbl(grp)}
+function tables(){$('tables').innerHTML=grp==='ops'?tbl('rvp')+tbl('ops'):tbl(grp)}
 function dlcsv(g){const T=TB[g],rows=D[lv]||[];const h=['name','RM','AM',...T.c.map(c=>c[0])];
  const csv=[h.join(','),...rows.map(r=>h.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`East_${g}_${lv}_${D.biz_date}.csv`;a.click()}
 function charts(){ch.forEach(c=>c.destroy());ch=[];const h=D.hub,tc=getComputedStyle(document.body).color;
  Chart.defaults.color=tc;Chart.defaults.borderColor='rgba(150,150,180,.2)';
  ch.push(new Chart($('c1'),{type:'bar',data:{labels:['OFD','Delivered','OFP','Picked'],datasets:[{data:[S(h,'OFD_Total'),S(h,'Delivered'),S(h,'OFP_Total'),S(h,'Picked_Up')],backgroundColor:['#4a5bdc','#18a999','#e0a21a','#27b35f'],borderRadius:8}]},options:{plugins:{legend:{display:false}}}}));
- const u=['Actionable_UNA','NonActionable_UNA','BRSNS','InTransit_toHub','Untraceable'];
- ch.push(new Chart($('c2'),{type:'doughnut',data:{labels:['Actionable','Non-actionable','BRSNS','In-transit','Untraceable'],datasets:[{data:u.map(k=>S(h,k)),backgroundColor:['#ff5c7a','#ffb020','#5ec8ff','#8a4dff','#aab']}]},options:{cutout:'62%'}}))}
+ const u=['rev_d0','rev_d1','rev_d2','rev_48','rev_cr'];
+ ch.push(new Chart($('c2'),{type:'bar',data:{labels:['D0','D1','D2','>48 Hrs','CODE RED'],datasets:[{data:u.map(k=>S(h,k)),backgroundColor:['#5ec8ff','#8a4dff','#ffb020','#ff8a5c','#ff3e44'],borderRadius:8}]},options:{plugins:{legend:{display:false}}}}))}
 function list(el,rows,col,mx){el.innerHTML=rows.length?rows.map((r,i)=>`<div class="row"><span class="rk">${i+1}</span><span class="nm">${r.name}<small>${lv!=='rm'&&r.RM?r.RM:''}${lv==='hub'&&r.AM?' · '+r.AM:''}</small></span><span class="val">${MT[m].f(r[m])}</span><div class="bar"><i style="width:${mx>0?Math.min(100,Math.max(3,r[m]/mx*100)):3}%;background:${col}"></i></div></div>`).join(''):'<div class="empty">No data</div>'}
 function draw(){const t=MT[m];let rows=(D[lv]||[]).filter(r=>r[m]!=null&&(!t.need||r[t.need]>0));rows.sort((a,b)=>t.hi?b[m]-a[m]:a[m]-b[m]);
  const mx=Math.max(...rows.map(r=>r[m]),0),L=LV.find(x=>x[0]===lv)[1];
